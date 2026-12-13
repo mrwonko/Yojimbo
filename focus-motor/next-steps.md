@@ -44,11 +44,12 @@ If it works, the first ESP32 tests can run on 5 V: acknowledging frames and read
 - 3.3 V CAN transceiver board, for example with an SN65HVD230
 - 120 Ω resistor, if the transceiver board has none
 - Multimeter and oscilloscope
-- Bench power supply with adjustable current limit
+- Bench power supply with adjustable current limit, at least 3 A
 
 ### 1. Gimbal and motor connected, gimbal on
 
-- [ ] Measure VBUS to GND: ______ V
+- [ ] Measure VBUS to GND on the gimbal's focus motor port with nothing connected: ______ V
+- [ ] Measure VBUS to GND with the motor connected: ______ V
 - [ ] Find CANH and CANL with the oscilloscope. They are mirror images around roughly 2.5 V.
 - [ ] CANH pin: ______ CANL pin: ______
 - [ ] Note the voltage on the other pins, especially CC1, CC2, SBU1 and SBU2.
@@ -62,21 +63,24 @@ About 120 Ω means the motor has its own termination, so only the ESP32 end need
 
 ### 3. Motor alone on the bench supply
 
-- [ ] Set the voltage measured in step 1, start with a low current limit, and check polarity.
+- [ ] Set 8 V (DJI documents 7-16 V for use without a gimbal), start with a low current limit, and check polarity.
 - [ ] Check CANL with the oscilloscope. A working motor repeats a frame every 125 µs.
 
 If the bus stays silent, the motor may need a signal on one of the other pins noted in step 1.
 
-This answers the biggest question: does the motor start without the gimbal? It does not need an ESP32.
+- [ ] Measure VBUS on the motor's second USB-C port. It probably carries the supply voltage.
+
+DJI's LiDAR manual shows that the motor runs without a gimbal, so this mainly checks the wiring. It does not need an ESP32.
 
 ### 4. Motor and ESP32
 
-Connect the grounds of the ESP32 and motor supply. Power the ESP32 from USB, not from the motor supply. Take the motor off the lens until calibration.
+Connect the grounds of the ESP32 and motor supply. Power the ESP32 from USB, not from the motor supply, and **do not connect the motor's VBUS to the ESP32**. Take the motor off the lens until calibration.
 
 - [ ] Listen at 1 Mbit/s in normal mode, so that the ESP32 acknowledges frames. Expect `55 12 04 c7 bf 3c 00 00` on ID `0x404`.
 - [ ] Send speed 0 every 10 ms and check that the motor reports its status on `0x504`.
 - [ ] Send a speed of 10 for a short time, then 0. Check the direction and the reported position.
 - [ ] Stop sending during a slow move. Does the motor stop by itself? Be ready to cut the power.
+- [ ] Try the R SDK's absolute position payload (ID `01`), see [protocol.md](protocol.md#set-speed-gimbal-to-motor-0x503-command-0469).
 - [ ] Mount the motor on the lens, then send the calibration command.
 - [ ] Move slowly towards a limit. Does the motor stop at the calibrated position?
 
@@ -92,9 +96,10 @@ If the motor ignores commands, add the version exchange first. Replaying the `0x
 - [ ] ESP32: move to a position using the reported position, with limits and a timeout that stops the motor when the phone disconnects
 - [ ] ESP32: Bluetooth LE interface
 - [ ] Android app: focus slider, calibration button, stored focus marks
-- [ ] Portable power: a battery within the motor's voltage range and a regulator for the ESP32
+- [ ] Portable power: a USB PD power bank with a trigger board set to 9 V, at least 3 A, feeding one of the motor's USB-C ports. The ESP32 needs its own 5 V.
 
 ## Fallbacks
 
 - DJI Focus Pro Grip: users reportedly run this motor from it without a gimbal (from a search summary of [this thread](https://forum.dji.com/thread-305573-1-1.html), not verified).
+- DJI LiDAR Range Finder (RS): officially runs this motor without a gimbal. It offers autofocus rather than phone control, but capturing its traffic would show how to replace the gimbal.
 - Firmware updates: only worth a look if the motor refuses to respond without the gimbal. They may be encrypted.

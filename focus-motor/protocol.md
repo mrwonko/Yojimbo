@@ -1,6 +1,6 @@
 # Focus motor protocol
 
-How the DJI Ronin RS 3 gimbal talks to its focus motor over the USB-C cable, as far as it could be decoded from logic analyzer captures. Nothing here has been tested by driving a motor yet.
+How the DJI RS 3 gimbal talks to its focus motor, a DJI RS Focus Motor (2022), model FM03, over the USB-C cable, as far as it could be decoded from logic analyzer captures. Nothing here has been tested by driving a motor yet.
 
 Each finding is marked as **confirmed** (checksums or measurements back it up), **likely** (fits the data, but not proven) or **unknown**.
 
@@ -10,6 +10,7 @@ Each finding is marked as **confirmed** (checksums or measurements back it up), 
 - The CAN frames carry DUML, DJI's internal packet format. (confirmed)
 - The gimbal sends a speed every 10 ms. The motor reports its position about every 100 ms. (confirmed)
 - The motor calibrates itself after a single command. (likely)
+- DJI documents a setup that runs the motor without a gimbal, see [Running without the gimbal](#running-without-the-gimbal).
 
 ## Electrical
 
@@ -41,18 +42,47 @@ A cable with only VBUS, GND, D+/D- and one of the CC/SBU pairs does not work (se
 
 ### Power
 
-Unknown. A logic capture cannot show the supply voltage. DJI specifies 6-17.6 V for the [RS Focus Motor (2022)](https://store.dji.com/product/dji-rs-focus-motor-2022). A normal 5 V USB port is below that, but it is enough to light the motor's LED, so at least part of its electronics runs on 5 V. The motor therefore does not show up on a PC because it does not speak USB, not because it lacks power. (likely)
+The voltage that the RS 3 supplies is unknown. A logic capture cannot show it, so it has to be measured. What DJI says about the motor ([store page](https://store.dji.com/product/dji-rs-focus-motor-2022)):
+
+| Property          | Value             |
+|-------------------|-------------------|
+| Operating voltage | 6-17.6 V          |
+| Quiescent current | 50 mA at 5 V      |
+| Holding current   | 2.8 A at 8 V      |
+| Maximum torque    | 1.0 N·m at 8 V    |
+| Maximum speed     | 180 rpm at 8 V    |
+
+The RS 3 has a 7.2 V battery with two cells (about 6-8.4 V), so it may pass on the battery voltage. The quiescent current at 5 V hints that it may start at 5 V and only raise the voltage for the motor. Both are guesses.
+
+A normal 5 V USB port lights the motor's LED, so at least part of its electronics runs on 5 V. The motor therefore does not show up on a PC because it does not speak USB, not because it lacks power. (likely)
+
+**Treat these ports as 7-16 V ports that happen to use a USB-C connector:**
+
+- Do not connect a PC, phone or other USB device to the gimbal's focus motor port, or to the motor while it is powered by the gimbal or an external supply.
+- The motor has two USB-C ports. In the setup below, it passes power on from one port to the other, so the free port may carry the full supply voltage.
 
 ### Status LED
 
-| Connected to | LED   |
-|--------------|-------|
-| Gimbal       | Green |
-| PC           | Red   |
+According to [DJI's support page](https://repair.dji.com/help/content?customId=01700007796&spaceId=17&re=US&lang=en&paperDocType=ARTICLE):
 
-The meaning of red is unknown. It may mean that no gimbal was found, or that the voltage is too low.
+| LED          | Meaning                             | Seen when connected to |
+|--------------|-------------------------------------|------------------------|
+| Solid green  | Working properly                    | Gimbal                 |
+| Solid red    | Problem with the motor's connection | PC                     |
+| Blinking red | Abnormal motor status               |                        |
 
-**Do not connect a PC or phone to the link while the gimbal is connected.** VBUS may be well above 5 V.
+Red on a PC therefore fits a motor that is running but has nobody to talk to. (likely)
+
+### Running without the gimbal
+
+The [manual of the DJI LiDAR Range Finder (RS)](https://www.adorama.com/col/productManuals/DJILIDARRFRS.pdf) (page 9, "Using LiDAR Range Finder Only") describes using the motor without an RS 3 Pro:
+
+1. Calibrate the lens with the gimbal. The lens parameters are stored in the motor.
+2. Connect the LiDAR to one USB-C port of the motor.
+3. Connect an external 7-16 V supply to the motor's other USB-C port. It powers both devices.
+4. Press the LiDAR's function button twice to calibrate the motor.
+
+So the motor can start, calibrate and move without a gimbal, as long as another device sends the commands. Whether the LiDAR uses the same messages as the gimbal is unknown.
 
 ## Packet format
 
@@ -101,6 +131,8 @@ Confirmed: the running sum of all speeds predicts the reported position with a c
 
 No command for moving to an absolute position was seen. A controller can do that using the reported position.
 
+The motor may have such a command anyway. The R SDK, which talks to the gimbal, has one with ID `01` and a 16-bit position. Since its calibration payload is identical to the one seen here, the position payload might work in a `04/2f` packet too. (untested)
+
 ### Start calibration (gimbal to motor, `0x503`, command `04/2f`)
 
 Payload: `02 00 01`. Seen once.
@@ -109,7 +141,7 @@ Payload: `02 00 01`. Seen once.
 55 10 04 56 e5 bf 0c 0d 00 04 2f 02 00 01 4e 69
 ```
 
-The meaning of `01` as "automatic calibration" is likely: it matches the value listed in [notes on DJI's R SDK](https://neoguer-github-io.pages.dev/build-notes/ronin.html).
+The meaning of `01` as "automatic calibration" is likely: it matches the value listed in [notes on DJI's R SDK](https://neoguer-github-io.pages.dev/build-notes/ronin.html). [Another project](https://github.com/NewDayNaz/DJI-RS-Control) uses the same three bytes `02 00 01` to calibrate the motor through the gimbal.
 
 ### Motor status (motor to gimbal, `0x504`, command `04/2f`)
 
@@ -165,11 +197,12 @@ All 680 speed commands in that window are 0. So the motor seems to run the sweep
 
 ## Open questions
 
-- Does the motor start, and accept commands, without the gimbal? The LED shows that it gets power from a PC, but not whether it uses the CAN bus.
+- Does the motor accept the gimbal's messages from another device? It does work with DJI's LiDAR instead of a gimbal.
 - Does it need the version exchange, or sequential sequence numbers? The `0x2e1` logs are probably not needed.
 - Who stops a normal move at the calibrated limits, gimbal or motor? Until this is known, a controller should enforce them itself.
 - What happens when speed commands stop arriving? Assume that the motor might keep moving.
-- Which pins carry CAN, and what does VBUS supply?
+- Which pins carry CAN, what does the gimbal supply on VBUS, and does it depend on the connected device?
+- Are both of the motor's USB-C ports equivalent?
 
 ## Reproducing this
 
