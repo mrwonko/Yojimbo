@@ -1,0 +1,3 @@
+[submodule "focus-motor/captures"]
+	path = focus-motor/captures
+	url = git@mrwonko.de:repos/yojimbo-captures.git
