@@ -8,6 +8,27 @@ Android app -> Bluetooth LE -> ESP32 -> CAN transceiver -> focus motor
 
 See [protocol.md](protocol.md) for what is already known.
 
+## Test at home: motor on a PC
+
+The motor's LED turns red when it is connected to a PC, so 5 V is enough to power at least part of it. This test shows whether it also starts its CAN bus without the gimbal. It only needs the logic analyzer and the USB-C breakout.
+
+**Keep the gimbal disconnected.** It may put out more than 5 V.
+
+- [ ] Take the motor off the lens.
+- [ ] Connect the analyzer's ground, CH3 and CH10 as in the earlier captures, and preferably CH2 and CH11.
+- [ ] Use the same threshold as for `10 MHz 16 Chan Boot.sr`, not 0.4 V, and at least 10 MHz.
+- [ ] Start recording, then connect the motor to the PC through the breakout. Record a few seconds.
+
+| Result                                     | Meaning                                                                                     |
+|--------------------------------------------|---------------------------------------------------------------------------------------------|
+| A burst every 125 µs that does not stop    | The motor starts without the gimbal and waits for another device to acknowledge its frame   |
+| Other activity                             | It is running, but the signal may be distorted                                              |
+| Nothing                                    | Inconclusive. It may need a signal from the gimbal, or the PC's USB port disturbs the lines |
+
+The decoder may fail even if the motor works, because the gimbal might provide part of the bus termination. The 125 µs rhythm is still a strong sign.
+
+If it works, the first ESP32 tests can run on 5 V: acknowledging frames and reading the status. Moving the motor may still need a higher voltage.
+
 ## Workshop session
 
 ### Bring

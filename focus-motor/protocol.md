@@ -41,9 +41,18 @@ A cable with only VBUS, GND, D+/D- and one of the CC/SBU pairs does not work (se
 
 ### Power
 
-Unknown. A logic capture cannot show the supply voltage. DJI specifies 6-17.6 V for the [RS Focus Motor (2022)](https://store.dji.com/product/dji-rs-focus-motor-2022). A normal 5 V USB port is below that, which may be another reason why the motor never shows up on a PC.
+Unknown. A logic capture cannot show the supply voltage. DJI specifies 6-17.6 V for the [RS Focus Motor (2022)](https://store.dji.com/product/dji-rs-focus-motor-2022). A normal 5 V USB port is below that, but it is enough to light the motor's LED, so at least part of its electronics runs on 5 V. The motor therefore does not show up on a PC because it does not speak USB, not because it lacks power. (likely)
 
-**Do not connect a PC or phone to this link.** VBUS may be well above 5 V.
+### Status LED
+
+| Connected to | LED   |
+|--------------|-------|
+| Gimbal       | Green |
+| PC           | Red   |
+
+The meaning of red is unknown. It may mean that no gimbal was found, or that the voltage is too low.
+
+**Do not connect a PC or phone to the link while the gimbal is connected.** VBUS may be well above 5 V.
 
 ## Packet format
 
@@ -156,7 +165,7 @@ All 680 speed commands in that window are 0. So the motor seems to run the sweep
 
 ## Open questions
 
-- Does the motor start, and accept commands, without the gimbal?
+- Does the motor start, and accept commands, without the gimbal? The LED shows that it gets power from a PC, but not whether it uses the CAN bus.
 - Does it need the version exchange, or sequential sequence numbers? The `0x2e1` logs are probably not needed.
 - Who stops a normal move at the calibrated limits, gimbal or motor? Until this is known, a controller should enforce them itself.
 - What happens when speed commands stop arriving? Assume that the motor might keep moving.
