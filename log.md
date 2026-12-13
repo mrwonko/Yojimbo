@@ -198,3 +198,17 @@ The one that doesn't work lacks A2/A3 (TX1+/-) A5 (CC1) A10/A11 (RX2-/+) and the
 New approach. Let's attach a knock-off 16 channel logic analyzer to the USB-C pins. I'll need some way to attach the probes. A cursory search found no off-the-shelf solutions, but a custom PCB with simple pin headers should do nicely. I'm now designing that.
 
 I'm done with the design, but have since found an off-the-shelf solution. The search term that got me there was "USB 3.1 Type-C Male Female Test PCB Board Adapter". Let's give that a try.
+
+## It was CAN all along
+
+_Written by Claude, December 2026, based on the captures from September 2024._
+
+The probe captures from the 16 channel logic analyzer turned out to be good enough to decode. The motor does not speak USB at all: it is a CAN bus at 1 Mbit/s, carrying DJI's internal DUML packets. In the boot capture, every single CAN frame passes its checksum.
+
+That also explains why only one half of each supposed differential pair seemed to change. CANH only moves between about 2.5 V and 3.5 V, so the logic analyzer always reads it as high. Only CANL crosses the threshold.
+
+The commands for moving and calibrating the motor are known now, as is the position feedback. What is missing is proof that the motor works without the gimbal, plus the pinout and supply voltage. That needs an oscilloscope and a multimeter.
+
+- [Protocol documentation](focus-motor/protocol.md)
+- [Next steps](focus-motor/next-steps.md)
+- [Capture decoder](focus-motor/decode_capture.py)
